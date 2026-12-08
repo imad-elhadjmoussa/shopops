@@ -1,0 +1,15 @@
+# Terraform local data and plans
+.terraform/
+*.tfstate
+*.tfstate.*
+tfplan
+
+# Local AWS credentials and generated budget request files
+.aws/
+budget.json
+notifications.json
+*.tfvars
+*.tfvars.json
+
+# Office lock files
+~$*

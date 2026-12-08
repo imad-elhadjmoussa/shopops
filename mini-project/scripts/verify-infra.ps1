@@ -1,6 +1,6 @@
 $ErrorActionPreference = "Continue"
 $ACCOUNT = aws sts get-caller-identity --query Account --output text
-$BUCKET  = "shopops-tfstate-562472357440"
+$BUCKET  = "shopops-tfstate-$ACCOUNT"
 
 function Check($name, [scriptblock]$test) {
   try { $ok = & $test } catch { $ok = $false }

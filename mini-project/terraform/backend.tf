@@ -1,10 +1,9 @@
-# Backend blocks cannot use variables: replace the bucket name by hand.
+# Supply the account-specific bucket during terraform init.
 terraform {
   backend "s3" {
-    bucket         = "shopops-tfstate-562472357440"
     key            = "shopops/terraform.tfstate"
     region         = "us-east-1"
-    dynamodb_table = "shopops-tflock"
+    dynamodb_table = "shopops-tf-lock"
     encrypt        = true
   }
 }
