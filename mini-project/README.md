@@ -183,6 +183,12 @@ Review the plan before applying. It should not create IAM roles. If it is
 correct, apply it and reconnect kubectl:
 
 ```powershell
+$ACCOUNT = aws sts get-caller-identity --query Account --output text
+$REGION = "us-east-1"
+$BUCKET = "shopops-tfstate-$ACCOUNT"
+```
+
+```powershell
 terraform apply tfplan
 Set-Location ..
 aws eks update-kubeconfig --name eks-shopops --region $REGION
@@ -219,7 +225,9 @@ kubectl wait --for=condition=available deployment --all -n retail `
 ```
 
 The cart patch selects the Terraform-created `shopops-carts` table in
-`us-east-1` and removes the local DynamoDB endpoint/table-creation settings.
+`us-east-1`, removes the local DynamoDB endpoint/table-creation settings and
+placeholder AWS credentials, and lets the AWS SDK use the worker role. Never
+put AWS access keys in a ConfigMap or commit them to the repository.
 Check the deployments, public UI address, and table:
 
 ```powershell
@@ -236,6 +244,29 @@ worker `LabRole` has the required DynamoDB permissions:
 ```powershell
 kubectl logs deployment/carts -n retail
 ```
+
+### Step 3 deliverable: open the application
+
+When the deployments are available, the deliverable is a running Retail Store
+website exposed through an AWS load balancer. Check the UI Service:
+
+```powershell
+kubectl get service ui -n retail
+```
+
+Wait until `EXTERNAL-IP` shows the load balancer hostname, then open
+`http://<load-balancer-hostname>` in a browser. Load balancer provisioning can
+take a few minutes. Verify that the application deployments and pods are
+running with:
+
+```powershell
+kubectl get deployments,pods,services -n retail
+```
+
+The cart service is configured to use the Terraform-created `shopops-carts`
+DynamoDB table. ECR repositories are created in Step 2, but the current
+Kubernetes manifest uses public sample-app images; Step 3 does not build or
+push images to ECR.
 
 ## Verify and clean up
 
@@ -262,15 +293,3 @@ Terraform-managed DynamoDB tables, ECR repositories, VPC, and EKS cluster are
 deleted by destroy. Review AWS resources after cleanup to ensure no load
 balancer or unattached EBS volume remains.
 
-## Troubleshooting
-
-| Symptom | Check |
-|---|---|
-| `ExpiredToken` / `InvalidClientTokenId` | Restart the Learner Lab and refresh the AWS CLI session credentials. |
-| `LabRole` not found or access denied | Verify the AWS account and Learner Lab permissions before applying. |
-| EKS version unavailable | Select a version reported by `describe-cluster-versions` and update `kubernetes_version`. |
-| Terraform cannot find state bucket or lock table | Recheck `$ACCOUNT`, `$BUCKET`, and the `shopops-tflock` table in `us-east-1`. |
-| `ResourceNotFoundException` acquiring the Terraform state lock | The backend table `shopops-tflock` must exist in `us-east-1` before `plan`; it is created manually in Step 1, not by `terraform/dynamodb.tf`. |
-| `kubectl` unauthorized | Confirm the current AWS identity is the one that created the cluster, then refresh kubeconfig. |
-| Cart DynamoDB access errors | Check the cart ConfigMap, `LabRole` DynamoDB permissions, and cart pod logs. |
-| VPC destroy waits or fails | Ensure the UI load balancer and any other Kubernetes-created AWS resources are deleted first. |
