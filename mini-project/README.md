@@ -126,7 +126,7 @@ aws s3api put-public-access-block --bucket $BUCKET `
 aws s3api put-bucket-encryption --bucket $BUCKET `
   --server-side-encryption-configuration '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"}}]}'
 
-aws dynamodb create-table --table-name shopops-tf-lock `
+aws dynamodb create-table --table-name shopops-tflock `
   --attribute-definitions AttributeName=LockID,AttributeType=S `
   --key-schema AttributeName=LockID,KeyType=HASH `
   --billing-mode PAY_PER_REQUEST --region $REGION
@@ -137,7 +137,7 @@ exists, do not create it again; verify it instead:
 
 ```powershell
 aws s3api get-bucket-versioning --bucket $BUCKET
-aws dynamodb describe-table --table-name shopops-tf-lock `
+aws dynamodb describe-table --table-name shopops-tflock `
   --query "Table.TableStatus"
 ```
 
@@ -257,7 +257,7 @@ terraform plan -destroy
 terraform destroy
 ```
 
-Keep the S3 state bucket and `shopops-tf-lock` table for later runs. The
+Keep the S3 state bucket and `shopops-tflock` table for later runs. The
 Terraform-managed DynamoDB tables, ECR repositories, VPC, and EKS cluster are
 deleted by destroy. Review AWS resources after cleanup to ensure no load
 balancer or unattached EBS volume remains.
@@ -269,7 +269,8 @@ balancer or unattached EBS volume remains.
 | `ExpiredToken` / `InvalidClientTokenId` | Restart the Learner Lab and refresh the AWS CLI session credentials. |
 | `LabRole` not found or access denied | Verify the AWS account and Learner Lab permissions before applying. |
 | EKS version unavailable | Select a version reported by `describe-cluster-versions` and update `kubernetes_version`. |
-| Terraform cannot find state bucket or lock table | Recheck `$ACCOUNT`, `$BUCKET`, and the `shopops-tf-lock` table in `us-east-1`. |
+| Terraform cannot find state bucket or lock table | Recheck `$ACCOUNT`, `$BUCKET`, and the `shopops-tflock` table in `us-east-1`. |
+| `ResourceNotFoundException` acquiring the Terraform state lock | The backend table `shopops-tflock` must exist in `us-east-1` before `plan`; it is created manually in Step 1, not by `terraform/dynamodb.tf`. |
 | `kubectl` unauthorized | Confirm the current AWS identity is the one that created the cluster, then refresh kubeconfig. |
 | Cart DynamoDB access errors | Check the cart ConfigMap, `LabRole` DynamoDB permissions, and cart pod logs. |
 | VPC destroy waits or fails | Ensure the UI load balancer and any other Kubernetes-created AWS resources are deleted first. |
