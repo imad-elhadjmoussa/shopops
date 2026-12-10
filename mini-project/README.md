@@ -293,3 +293,4 @@ Terraform-managed DynamoDB tables, ECR repositories, VPC, and EKS cluster are
 deleted by destroy. Review AWS resources after cleanup to ensure no load
 balancer or unattached EBS volume remains.
 
+Steps 4 and 5: see [README-JENKINS-MONITORING.md](README-JENKINS-MONITORING.md)

@@ -1,0 +1,51 @@
+// Job: Pipeline from SCM, Script Path = mini-project/jenkins/Jenkinsfile, trigger = GitHub hook
+// Kubernetes access: Jenkins "Secret file" credential with ID eks-kubeconfig (see README-JENKINS-MONITORING.md)
+pipeline {
+  agent any
+  triggers { githubPush() }
+  options { timeout(time: 30, unit: 'MINUTES') }
+  environment {
+    AWS_REGION = 'us-east-1'
+    NS         = 'retail'
+    ECR_REPO   = 'retail-ui'
+    ACCOUNT    = sh(script: 'aws sts get-caller-identity --query Account --output text', returnStdout: true).trim()
+    REGISTRY   = "${ACCOUNT}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+    IMAGE      = "${REGISTRY}/${ECR_REPO}:${BUILD_NUMBER}"
+  }
+  stages {
+    stage('Build') {
+      steps { sh 'docker build -t $IMAGE src/ui' }
+    }
+    stage('Trivy Scan') {
+      steps { sh 'trivy image --severity HIGH,CRITICAL --exit-code 0 --no-progress $IMAGE' }
+    }
+    stage('Push to ECR') {
+      steps {
+        sh '''
+          aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $REGISTRY
+          docker push $IMAGE
+        '''
+      }
+    }
+    stage('Deploy to EKS') {
+      steps {
+        withCredentials([file(credentialsId: 'eks-kubeconfig', variable: 'KUBECONFIG')]) {
+          sh '''
+            kubectl set image deployment/ui ui=$IMAGE -n $NS
+            if ! kubectl rollout status deployment/ui -n $NS --timeout=180s; then
+              echo "Rollout failed: rolling back to the previous revision"
+              kubectl rollout undo deployment/ui -n $NS
+              exit 1
+            fi
+          '''
+        }
+      }
+    }
+  }
+  post {
+    always {
+      sh 'docker image prune -f || true'
+      cleanWs()
+    }
+  }
+}

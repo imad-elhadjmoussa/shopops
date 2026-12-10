@@ -1,0 +1,4 @@
+bucket         = "YOUR-STATE-BUCKET"
+key            = "shopops/jenkins.tfstate"
+region         = "us-east-1"
+dynamodb_table = "YOUR-LOCK-TABLE"

@@ -1,0 +1,24 @@
+grafana:
+  persistence: { enabled: true, storageClassName: gp3-monitoring, size: 5Gi }
+  service: { type: LoadBalancer }
+  resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 256Mi } }
+prometheus:
+  prometheusSpec:
+    retention: 2d
+    ruleSelectorNilUsesHelmValues: false
+    resources: { requests: { cpu: 200m, memory: 512Mi }, limits: { memory: 1Gi } }
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: gp3-monitoring
+          accessModes: ["ReadWriteOnce"]
+          resources: { requests: { storage: 8Gi } }
+alertmanager:
+  alertmanagerSpec:
+    resources: { requests: { cpu: 10m, memory: 32Mi } }
+# EKS manages the control plane and kube-proxy only listens on localhost,
+# so these scrape targets would always be "down" and fire false alerts.
+kubeControllerManager: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeEtcd: { enabled: false }
+kubeProxy: { enabled: false }

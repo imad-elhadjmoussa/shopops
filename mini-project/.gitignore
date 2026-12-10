@@ -13,3 +13,6 @@ notifications.json
 
 # Office lock files
 ~$*
+
+backend.hcl
+*.pem
