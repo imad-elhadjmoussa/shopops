@@ -1,5 +1,5 @@
 grafana:
-  persistence: { enabled: true, storageClassName: gp3-monitoring, size: 5Gi }
+  persistence: { enabled: true, storageClassName: gp3, size: 5Gi }
   service: { type: LoadBalancer }
   resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 256Mi } }
 prometheus:
@@ -10,7 +10,7 @@ prometheus:
     storageSpec:
       volumeClaimTemplate:
         spec:
-          storageClassName: gp3-monitoring
+          storageClassName: gp3
           accessModes: ["ReadWriteOnce"]
           resources: { requests: { storage: 8Gi } }
 alertmanager:

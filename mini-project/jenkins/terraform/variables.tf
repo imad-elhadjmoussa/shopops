@@ -5,6 +5,6 @@ variable "key_name" {
   default = null # existing EC2 keypair (optional)
 }
 variable "allowed_cidr" {
-  type    = string
-  default = "0.0.0.0/0" # restrict to your IP/32
+  type        = string
+  description = "Public IPv4 CIDR allowed to access SSH and the Jenkins UI."
 }
