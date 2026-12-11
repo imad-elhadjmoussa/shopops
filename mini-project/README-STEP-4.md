@@ -369,24 +369,6 @@ aws ec2 stop-instances --instance-ids $JENKINS_INSTANCE_ID
 aws ec2 wait instance-stopped --instance-ids $JENKINS_INSTANCE_ID
 ```
 
-Resume a stopped instance:
-
-```powershell
-$JENKINS_INSTANCE_ID = aws ec2 describe-instances `
-  --filters "Name=tag:Name,Values=shopops-jenkins" "Name=instance-state-name,Values=stopped" `
-  --query "Reservations[].Instances[].InstanceId" --output text
-if ([string]::IsNullOrWhiteSpace($JENKINS_INSTANCE_ID) -or $JENKINS_INSTANCE_ID -eq "None") {
-  throw "No stopped Jenkins instance found."
-}
-aws ec2 start-instances --instance-ids $JENKINS_INSTANCE_ID
-aws ec2 wait instance-running --instance-ids $JENKINS_INSTANCE_ID
-aws ec2 wait instance-status-ok --instance-ids $JENKINS_INSTANCE_ID
-$JENKINS_IP = aws ec2 describe-instances --instance-ids $JENKINS_INSTANCE_ID `
-  --query "Reservations[0].Instances[0].PublicIpAddress" --output text
-Write-Output "Open Jenkins at http://${JENKINS_IP}:8080"
-Write-Output "Update the GitHub webhook to http://${JENKINS_IP}:8080/github-webhook/"
-```
-
 Allow a few minutes for Jenkins to start after the EC2 status checks pass.
 Use the newly printed IP; the public IPv4 address can change after a
 stop/start.

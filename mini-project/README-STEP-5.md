@@ -137,7 +137,10 @@ kubectl delete namespace monitoring
 kubectl delete storageclass gp3
 ```
 
-Then follow the infrastructure cleanup instructions in
+Then follow the cleanup instructions in
+[Step 6](README-STEP-6.md#clean-up) to remove its alarms, Lambda, and SNS
+subscription before destroying the DynamoDB incidents table and EKS cluster.
+Next, follow the infrastructure cleanup instructions in
 [Step 3](README-STEP-3.md) to remove EKS and the application load balancer. To
 remove the Jenkins instance and its separate Terraform state:
 

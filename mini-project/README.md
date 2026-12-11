@@ -1,9 +1,9 @@
 # ShopOps: Retail Store on Amazon EKS
 
 This project provisions the AWS foundation with Terraform and deploys the AWS
-Retail Store sample app to EKS. The guide covers all five steps: initialization
-and FinOps, Terraform infrastructure, application deployment, Jenkins CI/CD,
-and Prometheus/Grafana monitoring.
+Retail Store sample app to EKS. The guides cover initialization and FinOps,
+Terraform infrastructure, application deployment, Jenkins CI/CD,
+Prometheus/Grafana monitoring, and CloudWatch incident reporting.
 
 Reference application: <https://github.com/aws-containers/retail-store-sample-app>
 
@@ -27,6 +27,9 @@ mini-project/
 |   |-- values.yaml             # kube-prometheus-stack and persistent volumes
 |   |-- storageclass-gp3.yaml   # EBS gp3 StorageClass
 |   `-- crashloop-rule.yaml     # CrashLoopBackOff alert
+|-- remediation/
+|   |-- handler.py              # SNS-to-DynamoDB/S3 incident handler
+|   `-- terraform/              # CloudWatch alarms, SNS, Lambda
 |-- sandbox/                    # Optional local image/build sandbox
 |-- scripts/
 |   |-- verify-infra.ps1
@@ -38,7 +41,8 @@ mini-project/
 |-- README-STEP-2.md            # Terraform foundation
 |-- README-STEP-3.md            # Application deployment
 |-- README-STEP-4.md            # Jenkins CI/CD
-`-- README-STEP-5.md            # Prometheus and Grafana
+|-- README-STEP-5.md            # Prometheus and Grafana
+`-- README-STEP-6.md            # CloudWatch and serverless incident reporting
 ```
 
 ## Important cost and safety notes
@@ -49,6 +53,10 @@ mini-project/
   data transfer may incur charges. Destroy the cluster when finished.
 - The VPC intentionally has two public subnets and no NAT Gateway to reduce
   cost. The EKS endpoint is public.
+- CloudWatch alarms, Lambda invocations, SNS notifications, and S3 storage may
+  incur charges. Incident JSON reports are written under
+  `incident-reports/` in the persistent state bucket and survive cluster
+  teardown; the `shopops-incidents` DynamoDB table and its items do not.
 - Terraform destroy removes the EKS/VPC resources, ECR repositories, and the
   application DynamoDB tables (including their data). It does not remove the
   remote-state bucket or its lock table.
@@ -62,6 +70,7 @@ mini-project/
 3. [Step 3: Deploy the retail app](README-STEP-3.md)
 4. [Step 4: Jenkins CI/CD pipeline](README-STEP-4.md)
 5. [Step 5: Prometheus and Grafana monitoring](README-STEP-5.md)
+6. [Step 6: CloudWatch and serverless incident reporting](README-STEP-6.md)
 
 Complete the guides in order. Run commands from the `mini-project` directory
 in PowerShell unless a step says otherwise. Keep the Learner Lab active while
