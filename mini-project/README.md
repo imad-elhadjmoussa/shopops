@@ -42,7 +42,9 @@ mini-project/
 |-- README-STEP-3.md            # Application deployment
 |-- README-STEP-4.md            # Jenkins CI/CD
 |-- README-STEP-5.md            # Prometheus and Grafana
-`-- README-STEP-6.md            # CloudWatch and serverless incident reporting
+|-- README-STEP-6.md            # CloudWatch and serverless incident reporting
+|-- README-STEP-7.md            # HPA, rollout/rollback, cleanup
+`-- POSTMORTEM.md               # Blameless post-mortem (1 page)
 ```
 
 ## Important cost and safety notes
@@ -71,6 +73,7 @@ mini-project/
 4. [Step 4: Jenkins CI/CD pipeline](README-STEP-4.md)
 5. [Step 5: Prometheus and Grafana monitoring](README-STEP-5.md)
 6. [Step 6: CloudWatch and serverless incident reporting](README-STEP-6.md)
+7. [Step 7: HPA resilience and FinOps cleanup](README-STEP-7.md)
 
 Complete the guides in order. Run commands from the `mini-project` directory
 in PowerShell unless a step says otherwise. Keep the Learner Lab active while

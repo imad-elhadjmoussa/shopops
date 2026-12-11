@@ -1,0 +1,17 @@
+[
+  {
+    "op": "add",
+    "path": "/spec/template/spec/containers/0/livenessProbe",
+    "value": {
+      "httpGet": { "path": "/actuator/health/liveness", "port": 8080 },
+      "initialDelaySeconds": 60,
+      "periodSeconds": 10,
+      "failureThreshold": 3
+    }
+  },
+  {
+    "op": "add",
+    "path": "/spec/strategy/rollingUpdate",
+    "value": { "maxUnavailable": 0, "maxSurge": 1 }
+  }
+]

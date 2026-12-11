@@ -1,0 +1,32 @@
+# Step 7: HorizontalPodAutoscaler for the ui Deployment (2 to 5 replicas).
+# Requires metrics-server (see README-STEP-7.md, section 7.1).
+# CPU utilization is measured against the ui container's CPU request (128m).
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: ui
+  namespace: retail
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: ui
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 50
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies:
+        - type: Pods
+          value: 2
+          periodSeconds: 30
+    scaleDown:
+      # Shorter than the 300s default so the scale-down is visible in a demo.
+      stabilizationWindowSeconds: 120
