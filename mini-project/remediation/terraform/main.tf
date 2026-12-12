@@ -11,10 +11,6 @@ provider "aws" {
 
 data "aws_caller_identity" "current" {}
 
-data "aws_iam_role" "lab_role" {
-  name = "LabRole"
-}
-
 data "aws_dynamodb_table" "incidents" {
   name = "shopops-incidents"
 }
@@ -39,6 +35,7 @@ data "archive_file" "incident_handler" {
 
 locals {
   lambda_name    = "shopops-incident-remediation"
+  lab_role_arn   = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/LabRole"
   report_bucket  = "shopops-tfstate-${data.aws_caller_identity.current.account_id}"
   report_prefix  = trimsuffix(var.report_prefix, "/")
   log_group_name = "/aws/lambda/${local.lambda_name}"
@@ -64,39 +61,10 @@ resource "aws_cloudwatch_log_group" "incident_handler" {
   retention_in_days = 14
 }
 
-resource "aws_iam_role_policy" "incident_handler" {
-  name = "shopops-incident-remediation"
-  role = data.aws_iam_role.lab_role.name
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Effect = "Allow"
-        Action = [
-          "logs:CreateLogStream",
-          "logs:PutLogEvents"
-        ]
-        Resource = "${aws_cloudwatch_log_group.incident_handler.arn}:*"
-      },
-      {
-        Effect   = "Allow"
-        Action   = ["dynamodb:PutItem"]
-        Resource = data.aws_dynamodb_table.incidents.arn
-      },
-      {
-        Effect   = "Allow"
-        Action   = ["s3:PutObject"]
-        Resource = "arn:aws:s3:::${local.report_bucket}/${local.report_prefix}/*"
-      }
-    ]
-  })
-}
-
 resource "aws_lambda_function" "incident_handler" {
   function_name    = local.lambda_name
   description      = "Records EKS node CPU alarm incidents in DynamoDB and S3."
-  role             = data.aws_iam_role.lab_role.arn
+  role             = local.lab_role_arn
   handler          = "handler.lambda_handler"
   runtime          = "python3.12"
   filename         = data.archive_file.incident_handler.output_path
@@ -111,10 +79,7 @@ resource "aws_lambda_function" "incident_handler" {
     }
   }
 
-  depends_on = [
-    aws_cloudwatch_log_group.incident_handler,
-    aws_iam_role_policy.incident_handler
-  ]
+  depends_on = [aws_cloudwatch_log_group.incident_handler]
 }
 
 resource "aws_lambda_permission" "allow_sns" {

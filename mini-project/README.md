@@ -10,6 +10,86 @@ Reference application: <https://github.com/aws-containers/retail-store-sample-ap
 > Commands use PowerShell on Windows. Run them from this project directory
 > unless a command first changes directory.
 
+## AWS infrastructure architecture
+
+```mermaid
+flowchart LR
+    Dev["Developer / PowerShell"]
+    GitHub["GitHub fork: shopops"]
+    Jenkins["Jenkins EC2<br/>Default VPC<br/>LabInstanceProfile"]
+    ECR["Amazon ECR<br/>5 repositories"]
+    Browser["Browser"]
+    UILB["AWS Load Balancer<br/>UI Service"]
+
+    subgraph AWS["AWS account"]
+        State["S3 bucket<br/>Terraform state + incident JSON"]
+        Lock["DynamoDB<br/>shopops-tflock"]
+        Incidents["DynamoDB<br/>shopops-incidents"]
+        Carts["DynamoDB<br/>shopops-carts"]
+        CW["CloudWatch<br/>per-node CPU alarms"]
+        SNS["SNS topic"]
+        Lambda["Python Lambda<br/>LabRole"]
+
+        subgraph EKS["Amazon EKS"]
+            Control["Managed control plane<br/>public API endpoint"]
+            subgraph VPC["ShopOps VPC: 2 public subnets, IGW, no NAT"]
+                Nodes["Managed node group<br/>2 × t3.medium<br/>hosts retail + monitoring pods"]
+                subgraph Retail["Namespace: retail"]
+                    UI["ui"]
+                    Catalog["catalog"]
+                    Cart["carts"]
+                    Orders["orders"]
+                    Checkout["checkout"]
+                end
+                subgraph Monitoring["Monitoring"]
+                    Prometheus["Prometheus"]
+                    Grafana["Grafana"]
+                end
+                EBS["EBS gp3 volumes"]
+            end
+        end
+    end
+
+    Dev -->|Terraform apply| Control
+    Dev -->|Terraform state| State
+    Dev -->|Terraform lock| Lock
+    Control --> Nodes
+    Dev -->|Git push| GitHub
+    GitHub -->|Webhook| Jenkins
+    Jenkins -->|Build, scan, push UI image| ECR
+    Jenkins -->|Deploy with namespace-scoped kubeconfig| Control
+    ECR -->|UI image pull| UI
+    Browser --> UILB --> UI
+    UI --> Catalog
+    UI --> Cart
+    UI --> Orders
+    UI --> Checkout
+    Cart --> Carts
+    Nodes -->|CPU metrics| CW
+    CW --> SNS --> Lambda
+    Lambda -->|PutItem| Incidents
+    Lambda -->|JSON report under incident-reports/| State
+    Prometheus -->|PVC via EBS CSI driver| EBS
+    Browser -->|Grafana LoadBalancer service| Grafana
+```
+
+Jenkins runs in the account's default VPC, separately from the ShopOps VPC.
+Terraform's primary state and the remediation stack's state use separate keys
+in the persistent S3 state bucket; `shopops-tflock` provides state locking.
+The Step 4 pipeline publishes the UI image to ECR; the other sample-app
+services use their configured public images.
+
+The EKS control plane and worker nodes reuse the pre-created `LabRole`.
+Jenkins uses `LabInstanceProfile` for AWS access and a namespace-scoped
+Kubernetes ServiceAccount for deployment access. The remediation Lambda also
+uses `LabRole`, with the permissions described in Step 6.
+
+The CloudWatch alarm, SNS, and Lambda resources are managed from the separate
+`remediation/terraform` state. Destroy that stack before destroying the EKS
+infrastructure, because it depends on the worker instances and
+`shopops-incidents` table. Incident JSON objects remain in S3 after cluster
+teardown; DynamoDB incident records are removed with the main Terraform stack.
+
 ## Project layout
 
 ```text

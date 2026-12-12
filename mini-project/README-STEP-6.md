@@ -36,18 +36,18 @@ aws dynamodb describe-table --table-name shopops-incidents `
   --query "Table.TableStatus" --output text
 ```
 
-The Lambda uses the existing `LabRole`; this configuration does not create an
-IAM role. The role trust policy must allow `lambda.amazonaws.com`. Terraform
-also attaches a narrowly scoped inline policy to this shared role for Lambda
-logs, `dynamodb:PutItem` on `shopops-incidents`, and `s3:PutObject` under the
-`incident-reports/` prefix. The deploying identity needs permission to pass
-`LabRole` to Lambda and to manage that inline policy and the Lambda, SNS, and
+The Lambda uses the existing `LabRole`; this configuration does not create or
+modify an IAM role or its policies. The role trust policy must allow
+`lambda.amazonaws.com`, and the role must already allow Lambda to write logs,
+call `dynamodb:PutItem` on `shopops-incidents`, and call `s3:PutObject` under
+the `incident-reports/` prefix. Ask the lab administrator to add any missing
+permissions to `LabRole` before deployment. The deploying identity needs
+permission to pass `LabRole` to Lambda and to manage the Lambda, SNS, and
 CloudWatch resources.
 
-Because `LabRole` is shared, the inline permissions are also available to
-other services using that role. Learner Lab may deny role-policy changes or
-`iam:PassRole`; if so, stop and ask the lab administrator to authorize the
-required actions. Do not work around the denial by creating another role.
+Because `LabRole` is shared, any permissions added to it are also available
+to other services using that role. Do not work around permission denials by
+creating another role.
 
 ## Deploy the remediation workflow
 
@@ -68,8 +68,8 @@ terraform plan -out tfplan
 ```
 
 Review the plan. It should include alarms for the running EKS workers, an SNS
-topic and subscription, the Lambda function, and a scoped inline policy on
-`LabRole`; it must not create an IAM role. If the plan is correct:
+topic and subscription, and the Lambda function; it must not create an IAM
+role or modify `LabRole` policies. If the plan is correct:
 
 ```powershell
 terraform apply tfplan
@@ -139,8 +139,8 @@ Set-Location ..\..
 ```
 
 This removes the CloudWatch alarms, SNS topic and subscription, Lambda
-function, Lambda log group, and the inline policy attached to `LabRole`. JSON
-reports remain in the state bucket. The main Terraform destroy removes the
+function, and Lambda log group. It does not modify `LabRole` or its policies.
+JSON reports remain in the state bucket. The main Terraform destroy removes the
 `shopops-incidents` DynamoDB table and its items; the state bucket and report
 objects remain. To remove an individual report, use its `reportKey` from
 DynamoDB with `aws s3 rm`.

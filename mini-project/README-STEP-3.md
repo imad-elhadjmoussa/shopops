@@ -90,6 +90,62 @@ terraform plan -destroy
 terraform destroy
 ```
 
+Run the commands above from the `mini-project` directory. If PowerShell is
+already in `mini-project\terraform`, do not run `Set-Location .\terraform`
+again; run the Terraform commands from the current directory.
+
+If `kubectl` reports that the `retail` namespace or `ui` Service is not found,
+it is already absent from the current Kubernetes context. Confirm the context
+before continuing:
+
+```powershell
+kubectl config current-context
+kubectl get nodes
+```
+
+If Terraform reports `Cluster has nodegroups`, inspect the node groups and
+their status before retrying cluster deletion. Run these commands from the
+`terraform` directory:
+
+```powershell
+aws eks list-nodegroups --cluster-name eks-shopops --region us-east-1
+aws eks describe-nodegroup --cluster-name eks-shopops `
+  --nodegroup-name shopops-workers --query "nodegroup.status" --output text
+terraform state list | Select-String "aws_eks_node_group"
+```
+
+If a node group is `DELETING`, wait for it to disappear:
+
+```powershell
+aws eks wait nodegroup-deleted --cluster-name eks-shopops `
+  --nodegroup-name shopops-workers --region us-east-1
+```
+
+For an `ACTIVE` or `DEGRADED` node group, check whether it is managed in
+Terraform state and review `terraform plan -destroy`. Let Terraform delete a
+tracked node group. If it is `DEGRADED`, inspect its reported health issues:
+
+```powershell
+aws eks describe-nodegroup --cluster-name eks-shopops `
+  --nodegroup-name shopops-workers `
+  --query "nodegroup.health.issues" --output table
+```
+
+Only if a node group exists in AWS but is absent from Terraform state, and you
+have confirmed this is the cluster you intend to destroy, delete that orphaned
+node group explicitly and wait for deletion:
+
+```powershell
+aws eks delete-nodegroup --cluster-name eks-shopops `
+  --nodegroup-name shopops-workers --region us-east-1
+aws eks wait nodegroup-deleted --cluster-name eks-shopops `
+  --nodegroup-name shopops-workers --region us-east-1
+```
+
+After all node groups are gone, destroy the separate Step 6 remediation stack
+as described in [Step 6 cleanup](README-STEP-6.md#clean-up). Then rerun
+`terraform plan -destroy`, review it, and run `terraform destroy` again.
+
 Keep the S3 state bucket and `shopops-tflock` table for later runs. The
 Terraform-managed DynamoDB tables, ECR repositories, VPC, and EKS cluster are
 deleted by destroy. Review AWS resources after cleanup to ensure no load

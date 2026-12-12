@@ -4,6 +4,22 @@
 > Keep the Learner Lab and EKS cluster running. Run commands from
 > `mini-project` in PowerShell.
 
+Before installing monitoring, confirm the AWS session is active, the cluster
+is `ACTIVE`, and all worker nodes are `Ready`. Keep `kubectl` within one minor
+version of the EKS Kubernetes server version:
+
+```powershell
+aws sts get-caller-identity
+aws eks describe-cluster --name eks-shopops --region us-east-1 `
+  --query "cluster.status" --output text
+kubectl version
+kubectl get nodes
+```
+
+If EKS status checks are explicitly denied, refresh the Learner Lab
+credentials. If worker nodes are `NotReady` or `SchedulingDisabled`, resolve
+the node-group issue before installing Prometheus/Grafana.
+
 ## 5.1 Install Helm (once)
 
 Install Helm if it is not already available, reopen PowerShell, and check it:
@@ -13,13 +29,18 @@ winget install Helm.Helm
 helm version
 ```
 
+Check the version before installing the chart. The latest Helm release may
+bundle a Kubernetes client newer than the EKS server; use a Helm release
+documented as compatible with the cluster version rather than assuming the
+latest version is compatible.
+
 ## 5.2 Install kube-prometheus-stack with persistent EBS gp3 storage
 
 Choose a Grafana admin password and keep it out of Git. Apply the `gp3`
 StorageClass and install the stack and CrashLoopBackOff alert rule:
 
 ```powershell
-$GRAFANA_PW = "<choose-a-password>"
+$GRAFANA_PW = "imad123"
 
 kubectl apply -f .\monitoring\storageclass-gp3.yaml
 helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
@@ -27,8 +48,25 @@ helm repo update
 helm upgrade --install monitoring prometheus-community/kube-prometheus-stack `
   -n monitoring --create-namespace -f .\monitoring\values.yaml `
   --set-string "grafana.adminPassword=$GRAFANA_PW" --wait --timeout 10m
+if ($LASTEXITCODE -ne 0) { throw "Helm monitoring install failed; inspect the release before continuing." }
 kubectl apply -f .\monitoring\crashloop-rule.yaml
 ```
+
+Do not apply the CrashLoopBackOff rule if Helm failed; the `monitoring`
+namespace may not exist after a failed release. Check the release and CRD
+readiness first:
+
+```powershell
+helm status monitoring -n monitoring
+kubectl get nodes
+kubectl get crd alertmanagers.monitoring.coreos.com -o yaml
+kubectl get --raw='/readyz?verbose'
+```
+
+Continue only when the worker nodes are ready and the CRD has
+`Established: True`. If `kubectl` warns that its minor version differs by
+more than one from the EKS server, install a compatible `kubectl` version
+before retrying Helm.
 
 Wait for the pods and persistent volume claims:
 
